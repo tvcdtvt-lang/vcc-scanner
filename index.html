@@ -62,22 +62,47 @@ async function onSuccess(decodedText,decodedResult){
  statusEl.textContent='Đã nhận mã '+fmt+'. Đang dừng camera…';try{if(scanner&&scanner.isScanning)await scanner.stop();}catch(e){}
  flashOn=false;flashSupported=false;flashBtn.disabled=false;flashBtn.textContent='BẬT / TẮT ĐÈN FLASH';startBtn.textContent='QUÉT LẠI';sendToFix7(lastSerial);
 }
+async function releaseCamera(){
+ try{if(scanner&&scanner.isScanning)await scanner.stop();}catch(e){}
+ try{if(scanner)await scanner.clear();}catch(e){}
+ scanner=null;flashOn=false;flashSupported=false;
+}
 async function startScan(){
- locked=false;lastSerial='';resultEl.textContent='Đang quét…';sendBtn.disabled=true;startBtn.disabled=true;flashBtn.disabled=false;flashBtn.textContent='ĐANG KIỂM TRA FLASH…';flashOn=false;flashSupported=false;statusEl.textContent='Đang tìm camera…';
+ if(startBtn.disabled)return;
+ locked=false;lastSerial='';resultEl.textContent='Đang mở camera…';sendBtn.disabled=true;
+ startBtn.disabled=true;flashBtn.disabled=true;flashBtn.textContent='FLASH SẼ KIỂM TRA SAU KHI MỞ CAMERA';
+ statusEl.textContent='Đang khởi tạo camera sau…';
  try{
-  if(!scanner)scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
-  const cameras=await Html5Qrcode.getCameras();if(!cameras||!cameras.length)throw new Error('Không tìm thấy camera. Hãy cho phép quyền Camera trong Chrome.');
-  let cam=cameras.find(c=>/back|rear|environment|sau/i.test(c.label));if(!cam)cam=cameras.length>1?cameras[cameras.length-1]:cameras[0];
-  statusEl.textContent='Đã chọn camera '+(cam.label||'').trim()+'. Đang bật quét…';
-  await scanner.start(cam.id,{fps:12,disableFlip:true},onSuccess,()=>{});
-  statusEl.textContent='Đang quét toàn khung hình. Đưa mã vào giữa ảnh; đủ sáng, giữ máy ổn định và tránh phản sáng.';startBtn.textContent='CAMERA ĐANG QUÉT';
+  // Dọn luồng camera cũ trước khi thử mở lại
+  await releaseCamera();
+  if(!window.isSecureContext)throw new Error('Trang không phải HTTPS. Hãy mở bằng địa chỉ GitHub Pages HTTPS.');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Trình duyệt không hỗ trợ camera. Mở bằng Chrome.');
+  // Thử trực tiếp camera sau, tránh chọn nhầm camera trước
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  const track=stream.getVideoTracks()[0];
+  const deviceId=track&&track.getSettings?track.getSettings().deviceId:null;
+  stream.getTracks().forEach(t=>t.stop());
+  scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
+  const config={fps:10,disableFlip:true,videoConstraints:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}};
+  statusEl.textContent='Đang khởi chạy bộ đọc mã…';
+  if(deviceId){
+   try{await scanner.start(deviceId,{fps:10,disableFlip:true},onSuccess,()=>{});}
+   catch(firstErr){await releaseCamera();scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});await scanner.start({facingMode:'environment'},config,onSuccess,()=>{});}
+  }else{await scanner.start({facingMode:'environment'},config,onSuccess,()=>{});}
+  startBtn.textContent='CAMERA ĐANG QUÉT';
+  statusEl.textContent='Camera đã mở. Đưa mã vạch gần camera, giữ mã rõ nét và tránh phản sáng.';
   await checkFlashSupport();
- }catch(err){statusEl.textContent='Không mở/quét được camera: '+(err.message||err)+'. Kiểm tra quyền camera và dùng Chrome HTTPS.';}
- finally{startBtn.disabled=false;}
+ }catch(err){
+  await releaseCamera();
+  startBtn.textContent='THỬ MỞ CAMERA LẠI';
+  statusEl.textContent='Không mở được camera: '+(err.message||err)+'. Đóng các ứng dụng đang dùng camera, tải lại trang rồi thử lại; kiểm tra quyền Camera của Chrome.';
+  flashBtn.disabled=false;flashBtn.textContent='FLASH CHƯA SẴN SÀNG';
+ }finally{startBtn.disabled=false;}
 }
 startBtn.addEventListener('click',startScan);flashBtn.addEventListener('click',toggleFlash);sendBtn.addEventListener('click',()=>{if(lastSerial)sendToFix7(lastSerial);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&scanner&&scanner.isScanning){scanner.stop().catch(()=>{});}});
 closeBtn.addEventListener('click',async()=>{
- statusEl.textContent='Đang dừng camera và quay về FIX7…';try{if(scanner&&scanner.isScanning)await scanner.stop();}catch(e){}try{if(scanner)await scanner.clear();}catch(e){}
+ statusEl.textContent='Đang dừng camera và quay về FIX7…';await releaseCamera();
  if(window.opener&&!window.opener.closed){window.opener.focus();window.close();}
  else{statusEl.textContent='Đã dừng camera. Hãy dùng nút Back của trình duyệt để quay về FIX7 và nhập Serial thủ công.';setTimeout(()=>{try{history.back();}catch(e){}},700);}
 });
