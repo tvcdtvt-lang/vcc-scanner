@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>VCC Scanner SR - Barcode Focus</title>
+<title>VCC Scanner SR - Barcode Focus + Flash</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
 <style>
 *{box-sizing:border-box} body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a}
@@ -13,47 +13,68 @@ main{max-width:600px;margin:12px auto;padding:12px}.card{background:white;border
 .result{font-size:20px;font-weight:700;word-break:break-all;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;min-height:48px}
 button{border:0;border-radius:9px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
 .primary{background:#0f766e;color:white;width:100%;margin-top:10px}.secondary{background:#e2e8f0;color:#0f172a;width:100%;margin-top:8px}
+.flash{background:#f59e0b;color:#111827;width:100%;margin-top:8px}.flash:disabled{background:#cbd5e1;color:#475569}
 .exit{background:#dc2626;color:white;width:100%;margin-top:8px}small{display:block;color:#64748b;line-height:1.5;margin-top:10px}
 </style>
 </head><body>
 <header>QUÉT SERIAL SR – BARCODE & QR</header><main><div class="card">
 <div id="reader"></div>
-<div class="status" id="status">Nhấn BẮT ĐẦU QUÉT và cho phép camera. Đặt mã vạch ở giữa hình, đủ sáng và giữ máy ổn định.</div>
+<div class="status" id="status">Nhấn BẮT ĐẦU QUÉT và cho phép camera. Ban đêm có thể bật Flash nếu điện thoại hỗ trợ.</div>
 <div><small>Serial nhận được:</small><div class="result" id="result">Chưa có mã</div></div>
 <button class="primary" id="startBtn">BẮT ĐẦU QUÉT</button>
+<button class="flash" id="flashBtn" disabled>ĐÈN FLASH CHƯA SẴN SÀNG</button>
 <button class="secondary" id="sendBtn" disabled>GỬI SERIAL VỀ FIX7</button>
 <button class="exit" id="closeBtn">ĐÓNG SCANNER – NHẬP TAY SERIAL</button>
-<small>Bản tối ưu barcode: quét toàn bộ khung camera, ưu tiên Code 128/39/93, EAN, UPC, ITF, Codabar và QR. Nếu quét lâu không được, bấm Đóng Scanner để quay về FIX7 nhập Serial thủ công.</small>
+<small>Quét toàn bộ khung camera, hỗ trợ Code 128/39/93, EAN, UPC, ITF, Codabar và QR. Flash chỉ hoạt động nếu camera/trình duyệt hỗ trợ; thường cần dùng camera sau trên điện thoại.</small>
 </div></main>
 <script>
 const statusEl=document.getElementById('status'),resultEl=document.getElementById('result');
-const startBtn=document.getElementById('startBtn'),sendBtn=document.getElementById('sendBtn'),closeBtn=document.getElementById('closeBtn');
-let scanner=null,lastSerial='',locked=false;
+const startBtn=document.getElementById('startBtn'),sendBtn=document.getElementById('sendBtn'),closeBtn=document.getElementById('closeBtn'),flashBtn=document.getElementById('flashBtn');
+let scanner=null,lastSerial='',locked=false,flashOn=false,flashSupported=false;
 const F=Html5QrcodeSupportedFormats;
 const formats=[F.CODE_128,F.CODE_39,F.CODE_93,F.CODABAR,F.ITF,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.QR_CODE,F.DATA_MATRIX,F.PDF_417,F.AZTEC,F.RSS_14,F.RSS_EXPANDED];
 function sendToFix7(serial){
  if(window.opener&&!window.opener.closed){window.opener.postMessage({type:'VCC_SCANNER_RESULT',serial:serial},'*');statusEl.textContent='Đã gửi Serial về FIX7.';}
  else{statusEl.textContent='Không thấy cửa sổ FIX7. Mã đã nhận; hãy quay lại FIX7.';}
 }
+async function checkFlashSupport(){
+ flashSupported=false;flashOn=false;flashBtn.disabled=true;flashBtn.textContent='ĐÈN FLASH KHÔNG ĐƯỢC HỖ TRỢ';
+ try{
+  const caps=scanner.getRunningTrackCapabilities();
+  flashSupported=!!(caps&&caps.torch);
+  if(flashSupported){flashBtn.disabled=false;flashBtn.textContent='BẬT ĐÈN FLASH';statusEl.textContent+=' Camera có hỗ trợ Flash.';}
+  else{statusEl.textContent+=' Camera/trình duyệt không báo hỗ trợ Flash; có thể dùng đèn pin điện thoại bên ngoài.';}
+ }catch(e){statusEl.textContent+=' Không kiểm tra được Flash trên thiết bị này.';}
+}
+async function toggleFlash(){
+ if(!scanner||!scanner.isScanning||!flashSupported)return;
+ const next=!flashOn;
+ try{
+  await scanner.applyVideoConstraints({advanced:[{torch:next}]});
+  flashOn=next;flashBtn.textContent=flashOn?'TẮT ĐÈN FLASH':'BẬT ĐÈN FLASH';
+  statusEl.textContent=flashOn?'Đã bật Flash. Đưa mã vạch vào khung hình.':'Đã tắt Flash. Tiếp tục quét.';
+ }catch(e){statusEl.textContent='Không bật được Flash trên thiết bị này. Hãy thử đèn pin điện thoại.';flashBtn.disabled=true;flashBtn.textContent='FLASH KHÔNG KHẢ DỤNG';}
+}
 async function onSuccess(decodedText,decodedResult){
  if(locked||!decodedText)return;locked=true;lastSerial=String(decodedText).trim();resultEl.textContent=lastSerial;sendBtn.disabled=false;
  const fmt=decodedResult&&decodedResult.result&&decodedResult.result.format?decodedResult.result.format.formatName:'barcode/QR';
  statusEl.textContent='Đã nhận mã '+fmt+'. Đang dừng camera…';try{if(scanner&&scanner.isScanning)await scanner.stop();}catch(e){}
- startBtn.textContent='QUÉT LẠI';sendToFix7(lastSerial);
+ flashOn=false;flashSupported=false;flashBtn.disabled=true;flashBtn.textContent='FLASH ĐÃ TẮT';startBtn.textContent='QUÉT LẠI';sendToFix7(lastSerial);
 }
 async function startScan(){
- locked=false;lastSerial='';resultEl.textContent='Đang quét…';sendBtn.disabled=true;startBtn.disabled=true;statusEl.textContent='Đang tìm camera…';
+ locked=false;lastSerial='';resultEl.textContent='Đang quét…';sendBtn.disabled=true;startBtn.disabled=true;flashBtn.disabled=true;flashOn=false;flashSupported=false;statusEl.textContent='Đang tìm camera…';
  try{
   if(!scanner)scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
   const cameras=await Html5Qrcode.getCameras();if(!cameras||!cameras.length)throw new Error('Không tìm thấy camera. Hãy cho phép quyền Camera trong Chrome.');
   let cam=cameras.find(c=>/back|rear|environment|sau/i.test(c.label));if(!cam)cam=cameras.length>1?cameras[cameras.length-1]:cameras[0];
   statusEl.textContent='Đã chọn camera '+(cam.label||'').trim()+'. Đang bật quét…';
   await scanner.start(cam.id,{fps:12,disableFlip:true},onSuccess,()=>{});
-  statusEl.textContent='Đang quét toàn khung hình. Đưa mã vạch vào giữa ảnh; đủ sáng, giữ máy ổn định và tránh phản sáng.';startBtn.textContent='CAMERA ĐANG QUÉT';
+  statusEl.textContent='Đang quét toàn khung hình. Đưa mã vào giữa ảnh; đủ sáng, giữ máy ổn định và tránh phản sáng.';startBtn.textContent='CAMERA ĐANG QUÉT';
+  await checkFlashSupport();
  }catch(err){statusEl.textContent='Không mở/quét được camera: '+(err.message||err)+'. Kiểm tra quyền camera và dùng Chrome HTTPS.';}
  finally{startBtn.disabled=false;}
 }
-startBtn.addEventListener('click',startScan);sendBtn.addEventListener('click',()=>{if(lastSerial)sendToFix7(lastSerial);});
+startBtn.addEventListener('click',startScan);flashBtn.addEventListener('click',toggleFlash);sendBtn.addEventListener('click',()=>{if(lastSerial)sendToFix7(lastSerial);});
 closeBtn.addEventListener('click',async()=>{
  statusEl.textContent='Đang dừng camera và quay về FIX7…';try{if(scanner&&scanner.isScanning)await scanner.stop();}catch(e){}try{if(scanner)await scanner.clear();}catch(e){}
  if(window.opener&&!window.opener.closed){window.opener.focus();window.close();}
