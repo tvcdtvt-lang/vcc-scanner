@@ -22,7 +22,7 @@ button{border:0;border-radius:9px;padding:12px 16px;font-size:16px;font-weight:7
 <div class="status" id="status">Nhấn BẮT ĐẦU QUÉT và cho phép camera. Ban đêm có thể bật Flash nếu điện thoại hỗ trợ.</div>
 <div><small>Serial nhận được:</small><div class="result" id="result">Chưa có mã</div></div>
 <button class="primary" id="startBtn">BẮT ĐẦU QUÉT</button>
-<button class="flash" id="flashBtn" disabled>ĐÈN FLASH CHƯA SẴN SÀNG</button>
+<button class="flash" id="flashBtn">BẬT / TẮT ĐÈN FLASH</button>
 <button class="secondary" id="sendBtn" disabled>GỬI SERIAL VỀ FIX7</button>
 <button class="exit" id="closeBtn">ĐÓNG SCANNER – NHẬP TAY SERIAL</button>
 <small>Quét toàn bộ khung camera, hỗ trợ Code 128/39/93, EAN, UPC, ITF, Codabar và QR. Flash chỉ hoạt động nếu camera/trình duyệt hỗ trợ; thường cần dùng camera sau trên điện thoại.</small>
@@ -38,16 +38,17 @@ function sendToFix7(serial){
  else{statusEl.textContent='Không thấy cửa sổ FIX7. Mã đã nhận; hãy quay lại FIX7.';}
 }
 async function checkFlashSupport(){
- flashSupported=false;flashOn=false;flashBtn.disabled=true;flashBtn.textContent='ĐÈN FLASH KHÔNG ĐƯỢC HỖ TRỢ';
+ flashSupported=false;flashOn=false;flashBtn.disabled=false;flashBtn.textContent='BẬT / TẮT ĐÈN FLASH';
  try{
   const caps=scanner.getRunningTrackCapabilities();
   flashSupported=!!(caps&&caps.torch);
   if(flashSupported){flashBtn.disabled=false;flashBtn.textContent='BẬT ĐÈN FLASH';statusEl.textContent+=' Camera có hỗ trợ Flash.';}
-  else{statusEl.textContent+=' Camera/trình duyệt không báo hỗ trợ Flash; có thể dùng đèn pin điện thoại bên ngoài.';}
+  else{flashBtn.textContent='FLASH CHƯA ĐƯỢC CAMERA HỖ TRỢ';statusEl.textContent+=' Camera/trình duyệt không báo hỗ trợ Flash; có thể dùng đèn pin điện thoại bên ngoài.';}
  }catch(e){statusEl.textContent+=' Không kiểm tra được Flash trên thiết bị này.';}
 }
 async function toggleFlash(){
- if(!scanner||!scanner.isScanning||!flashSupported)return;
+ if(!scanner||!scanner.isScanning){statusEl.textContent='Hãy nhấn BẮT ĐẦU QUÉT trước, sau khi camera mở mới bật được Flash.';return;}
+ if(!flashSupported){statusEl.textContent='Camera hiện không báo hỗ trợ Flash. Thử mở camera sau hoặc dùng đèn pin điện thoại.';return;}
  const next=!flashOn;
  try{
   await scanner.applyVideoConstraints({advanced:[{torch:next}]});
@@ -59,10 +60,10 @@ async function onSuccess(decodedText,decodedResult){
  if(locked||!decodedText)return;locked=true;lastSerial=String(decodedText).trim();resultEl.textContent=lastSerial;sendBtn.disabled=false;
  const fmt=decodedResult&&decodedResult.result&&decodedResult.result.format?decodedResult.result.format.formatName:'barcode/QR';
  statusEl.textContent='Đã nhận mã '+fmt+'. Đang dừng camera…';try{if(scanner&&scanner.isScanning)await scanner.stop();}catch(e){}
- flashOn=false;flashSupported=false;flashBtn.disabled=true;flashBtn.textContent='FLASH ĐÃ TẮT';startBtn.textContent='QUÉT LẠI';sendToFix7(lastSerial);
+ flashOn=false;flashSupported=false;flashBtn.disabled=false;flashBtn.textContent='BẬT / TẮT ĐÈN FLASH';startBtn.textContent='QUÉT LẠI';sendToFix7(lastSerial);
 }
 async function startScan(){
- locked=false;lastSerial='';resultEl.textContent='Đang quét…';sendBtn.disabled=true;startBtn.disabled=true;flashBtn.disabled=true;flashOn=false;flashSupported=false;statusEl.textContent='Đang tìm camera…';
+ locked=false;lastSerial='';resultEl.textContent='Đang quét…';sendBtn.disabled=true;startBtn.disabled=true;flashBtn.disabled=false;flashBtn.textContent='ĐANG KIỂM TRA FLASH…';flashOn=false;flashSupported=false;statusEl.textContent='Đang tìm camera…';
  try{
   if(!scanner)scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
   const cameras=await Html5Qrcode.getCameras();if(!cameras||!cameras.length)throw new Error('Không tìm thấy camera. Hãy cho phép quyền Camera trong Chrome.');
