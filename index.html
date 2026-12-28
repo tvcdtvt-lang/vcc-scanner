@@ -61,21 +61,34 @@ async function onSuccess(decodedText, decodedResult){
   lastSerial=String(decodedText).trim();
   resultEl.textContent=lastSerial;
   sendBtn.disabled=false;
-  statusEl.textContent='Đã nhận mã ('+(decodedResult && decodedResult.result && decodedResult.result.format ? decodedResult.result.format.formatName : 'barcode/QR')+'). Đang dừng camera…';
-  try{await scanner.stop();}catch(e){}
+  const formatName=decodedResult && decodedResult.result && decodedResult.result.format
+    ? decodedResult.result.format.formatName : 'barcode/QR';
+  statusEl.textContent='Đã nhận mã ('+formatName+'). Đang dừng camera…';
+  try{if(scanner && scanner.isScanning) await scanner.stop();}catch(e){}
   startBtn.textContent='QUÉT LẠI';
   sendToFix7(lastSerial);
 }
 
 async function startScan(){
-  locked=false; lastSerial=''; resultEl.textContent='Đang quét…';
+  locked=false;
+  lastSerial='';
+  resultEl.textContent='Đang quét…';
   sendBtn.disabled=true;
-  if(!scanner) scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
-  statusEl.textContent='Đang mở camera sau…';
   startBtn.disabled=true;
+  statusEl.textContent='Đang tìm camera…';
   try{
+    if(!scanner) scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
+
+    // Lấy camera bằng API của thư viện, sau đó ưu tiên camera sau theo nhãn.
+    const cameras=await Html5Qrcode.getCameras();
+    if(!cameras || cameras.length===0) throw new Error('Không tìm thấy camera. Kiểm tra quyền camera của Chrome.');
+
+    let selected=cameras.find(c=>/back|rear|environment|sau/i.test(c.label));
+    if(!selected) selected=cameras.length>1 ? cameras[cameras.length-1] : cameras[0];
+
+    statusEl.textContent='Đã chọn camera: '+(selected.label||'Camera').trim()+'. Đang khởi động…';
     await scanner.start(
-      {facingMode:"environment"},
+      selected.id,
       {
         fps:15,
         qrbox:(width,height)=>({
@@ -91,8 +104,10 @@ async function startScan(){
     statusEl.textContent='Đang quét nhiều chuẩn mã vạch và QR. Đưa mã vào vùng quét, giữ máy ổn định.';
     startBtn.textContent='CAMERA ĐANG QUÉT';
   }catch(err){
-    statusEl.textContent='Không mở được camera: '+(err.message||err)+' . Kiểm tra quyền camera và mở bằng HTTPS/Chrome.';
-  }finally{startBtn.disabled=false;}
+    statusEl.textContent='Không mở được camera: '+(err.message||err)+'. Kiểm tra quyền camera và mở bằng HTTPS/Chrome.';
+  }finally{
+    startBtn.disabled=false;
+  }
 }
 startBtn.addEventListener('click',startScan);
 sendBtn.addEventListener('click',()=>{if(lastSerial)sendToFix7(lastSerial);});
