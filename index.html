@@ -54,9 +54,7 @@ function sendToFix7(serial){
     statusEl.textContent='Không thấy cửa sổ FIX7. Mã đã nhận; hãy mở Scanner từ nút Quét SR trong FIX7 để gửi tự động.';
   }
 }
-setTimeout(() => {
-    window.close();
-}, 500);
+
 async function onSuccess(decodedText,decodedResult){
   if(locked||!decodedText)return;
   locked=true;
