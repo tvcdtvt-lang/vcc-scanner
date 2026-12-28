@@ -1,538 +1,101 @@
 <!DOCTYPE html>
 <html lang="vi">
-
 <head>
-
-    <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1, maximum-scale=1">
-
-    <title>VCC Scanner</title>
-
-    <script src="https://unpkg.com/html5-qrcode"></script>
-
-    <style>
-
-        * {
-            box-sizing: border-box;
-        }
-
-        html,
-        body {
-
-            margin: 0;
-            padding: 0;
-
-            width: 100%;
-            height: 100%;
-
-            background: #111;
-
-            font-family:
-                Arial,
-                "Segoe UI",
-                sans-serif;
-
-            color: white;
-
-            overflow: hidden;
-        }
-
-
-        .scanner-page {
-
-            width: 100%;
-            height: 100dvh;
-
-            display: flex;
-            flex-direction: column;
-
-            background: #111;
-        }
-
-
-        /* HEADER */
-
-        .header {
-
-            height: 65px;
-
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-
-            padding: 0 18px;
-
-            background: #d71920;
-        }
-
-
-        .header-title {
-
-            font-size: 18px;
-            font-weight: 700;
-        }
-
-
-        .close-btn {
-
-            border: none;
-
-            background: rgba(255,255,255,.15);
-
-            color: white;
-
-            width: 42px;
-            height: 42px;
-
-            border-radius: 50%;
-
-            font-size: 24px;
-
-            cursor: pointer;
-        }
-
-
-        /* CAMERA */
-
-        .camera-area {
-
-            flex: 1;
-
-            display: flex;
-
-            flex-direction: column;
-
-            align-items: center;
-
-            justify-content: center;
-
-            padding: 15px;
-        }
-
-
-        #reader {
-
-            width: 100%;
-
-            max-width: 500px;
-
-            border-radius: 18px;
-
-            overflow: hidden;
-
-            background: #000;
-        }
-
-
-        /* MESSAGE */
-
-        .message {
-
-            text-align: center;
-
-            margin-top: 18px;
-
-            font-size: 15px;
-
-            color: #ddd;
-        }
-
-
-        .status {
-
-            margin-top: 8px;
-
-            font-size: 14px;
-
-            color: #aaa;
-
-            text-align: center;
-        }
-
-
-        /* FOOTER */
-
-        .footer {
-
-            padding: 15px;
-
-            text-align: center;
-        }
-
-
-        .cancel-btn {
-
-            width: 100%;
-
-            max-width: 500px;
-
-            height: 48px;
-
-            border: none;
-
-            border-radius: 12px;
-
-            background: #444;
-
-            color: white;
-
-            font-size: 16px;
-
-            font-weight: 600;
-        }
-
-
-        /* MOBILE */
-
-        @media (max-width: 480px) {
-
-            .header {
-
-                height: 58px;
-
-            }
-
-            .header-title {
-
-                font-size: 16px;
-
-            }
-
-            .camera-area {
-
-                padding: 10px;
-
-            }
-
-        }
-
-    </style>
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VCC Scanner SR - Multi Format</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a}
+header{background:#0f766e;color:white;padding:16px;text-align:center;font-weight:700;font-size:18px}
+main{max-width:600px;margin:12px auto;padding:12px}
+.card{background:white;border-radius:14px;padding:14px;box-shadow:0 2px 10px #0001}
+#reader{width:100%;overflow:hidden;border-radius:10px}
+.status{margin:12px 0;padding:10px;border-radius:8px;background:#ecfeff;color:#155e75;font-size:14px}
+.result{font-size:20px;font-weight:700;word-break:break-all;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;min-height:48px}
+button{border:0;border-radius:9px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
+.primary{background:#0f766e;color:white;width:100%;margin-top:10px}
+.secondary{background:#e2e8f0;color:#0f172a;width:100%;margin-top:8px}
+small{display:block;color:#64748b;line-height:1.5;margin-top:10px}
+</style>
 </head>
-
-
 <body>
-
-
-<div class="scanner-page">
-
-
-    <!-- HEADER -->
-
-    <div class="header">
-
-        <div class="header-title">
-
-            📷 TRA CỨU KHO VCC
-
-        </div>
-
-
-        <button
-            class="close-btn"
-            onclick="closeScanner()">
-
-            ×
-
-        </button>
-
-    </div>
-
-
-
-    <!-- CAMERA -->
-
-    <div class="camera-area">
-
-
-        <div id="reader"></div>
-
-
-        <div class="message">
-
-            Đưa QR / Barcode vào giữa khung hình
-
-        </div>
-
-
-        <div
-            id="status"
-            class="status">
-
-            Đang khởi động camera...
-
-        </div>
-
-    </div>
-
-
-
-    <!-- FOOTER -->
-
-    <div class="footer">
-
-        <button
-            class="cancel-btn"
-            onclick="closeScanner()">
-
-            Đóng Scanner
-
-        </button>
-
-    </div>
-
-
+<header>QUÉT SERIAL SR – BARCODE & QR</header>
+<main>
+<div class="card">
+<div id="reader"></div>
+<div class="status" id="status">Đang chuẩn bị camera. Nhấn Bắt đầu quét và cho phép sử dụng camera.</div>
+<div><small>Serial nhận được:</small><div class="result" id="result">Chưa có mã</div></div>
+<button class="primary" id="startBtn">BẮT ĐẦU QUÉT</button>
+<button class="secondary" id="sendBtn" disabled>GỬI SERIAL VỀ FIX7</button>
+<small>Hỗ trợ QR, Code 128/39/93, EAN-13/8, UPC-A/E, ITF, Codabar, Data Matrix, PDF417 và các định dạng khác mà thư viện giải mã hỗ trợ. Quét tự động dừng khi nhận mã.</small>
 </div>
-
-
-
+</main>
 <script>
+const statusEl=document.getElementById('status');
+const resultEl=document.getElementById('result');
+const startBtn=document.getElementById('startBtn');
+const sendBtn=document.getElementById('sendBtn');
+let scanner=null, lastSerial='', locked=false;
 
+const F=Html5QrcodeSupportedFormats;
+const formats=[
+ F.QR_CODE, F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR,
+ F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF,
+ F.DATA_MATRIX, F.PDF_417, F.AZTEC, F.RSS_14, F.RSS_EXPANDED
+];
 
-let scanner = null;
-
-let scanning = false;
-
-let completed = false;
-
-
-
-// ========================================
-// KHỞI ĐỘNG
-// ========================================
-
-async function startScanner() {
-
-
-    const status =
-        document.getElementById("status");
-
-
-    try {
-
-
-        scanner =
-            new Html5Qrcode("reader");
-
-
-        await scanner.start(
-
-            {
-                facingMode: "environment"
-            },
-
-            {
-                fps: 10,
-
-                qrbox: {
-                    width: 280,
-                    height: 180
-                },
-
-                aspectRatio: 1.777
-            },
-
-
-            onScanSuccess,
-
-
-            onScanFailure
-
-        );
-
-
-        scanning = true;
-
-
-        status.innerText =
-            "Camera sẵn sàng - đưa mã vào khung";
-
-
-    }
-
-    catch (error) {
-
-
-        console.error(error);
-
-
-        status.innerText =
-            "Không thể mở camera";
-
-
-        alert(
-            "Không thể mở camera.\n\n" +
-            "Hãy kiểm tra quyền Camera của trình duyệt."
-        );
-
-    }
-
+function sendToFix7(serial){
+  if(window.opener && !window.opener.closed){
+    window.opener.postMessage({type:'VCC_SCANNER_RESULT',serial:serial},'*');
+    statusEl.textContent='Đã gửi Serial về FIX7. Có thể đóng trang scanner.';
+  } else {
+    statusEl.textContent='Không thấy cửa sổ FIX7 đang mở. Serial đã nhận; bấm Gửi Serial về FIX7 khi mở từ FIX7.';
+  }
 }
 
-
-
-// ========================================
-// QUÉT THÀNH CÔNG
-// ========================================
-
-async function onScanSuccess(decodedText) {
-
-
-    if (completed) {
-        return;
-    }
-
-
-    completed = true;
-
-
-    const serial =
-        decodedText.trim();
-
-
-    document.getElementById("status").innerText =
-        "Đã quét: " + serial;
-
-
-
-    // Dừng camera
-
-    try {
-
-        if (scanner && scanning) {
-
-            await scanner.stop();
-
-            scanning = false;
-
-        }
-
-    }
-
-    catch (error) {
-
-        console.log(error);
-
-    }
-
-
-
-    // Gửi Serial về trang Apps Script
-
-    sendResult(serial);
-
+async function onSuccess(decodedText, decodedResult){
+  if(locked || !decodedText) return;
+  locked=true;
+  lastSerial=String(decodedText).trim();
+  resultEl.textContent=lastSerial;
+  sendBtn.disabled=false;
+  statusEl.textContent='Đã nhận mã ('+(decodedResult && decodedResult.result && decodedResult.result.format ? decodedResult.result.format.formatName : 'barcode/QR')+'). Đang dừng camera…';
+  try{await scanner.stop();}catch(e){}
+  startBtn.textContent='QUÉT LẠI';
+  sendToFix7(lastSerial);
 }
 
-
-
-// ========================================
-// KHÔNG ĐỌC ĐƯỢC MÃ
-// ========================================
-
-function onScanFailure(error) {
-
-    // Không hiển thị lỗi liên tục.
-
+async function startScan(){
+  locked=false; lastSerial=''; resultEl.textContent='Đang quét…';
+  sendBtn.disabled=true;
+  if(!scanner) scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
+  statusEl.textContent='Đang mở camera sau…';
+  startBtn.disabled=true;
+  try{
+    await scanner.start(
+      {facingMode:{ideal:'environment'}},
+      {
+        fps:15,
+        qrbox:(width,height)=>({
+          width:Math.min(Math.floor(width*0.92),520),
+          height:Math.min(Math.floor(height*0.62),300)
+        }),
+        aspectRatio:1.777,
+        disableFlip:true
+      },
+      onSuccess,
+      ()=>{}
+    );
+    statusEl.textContent='Đang quét nhiều chuẩn mã vạch và QR. Đưa mã vào vùng quét, giữ máy ổn định.';
+    startBtn.textContent='CAMERA ĐANG QUÉT';
+  }catch(err){
+    statusEl.textContent='Không mở được camera: '+(err.message||err)+' . Kiểm tra quyền camera và mở bằng HTTPS/Chrome.';
+  }finally{startBtn.disabled=false;}
 }
-
-
-
-// ========================================
-// GỬI KẾT QUẢ VỀ APP VCC
-// ========================================
-
-function sendResult(serial) {
-
-
-    if (window.opener) {
-
-
-        window.opener.postMessage(
-
-            {
-                type: "VCC_SCANNER_RESULT",
-
-                serial: serial
-            },
-
-            "*"
-
-        );
-
-
-        setTimeout(function() {
-
-            window.close();
-
-        }, 300);
-
-    }
-
-    else {
-
-
-        // Nếu mở scanner trực tiếp
-
-        // thì hiển thị mã để người dùng biết
-
-        alert(
-            "Serial đã quét:\n\n" +
-            serial
-        );
-
-    }
-
-}
-
-
-
-// ========================================
-// ĐÓNG SCANNER
-// ========================================
-
-async function closeScanner() {
-
-
-    try {
-
-        if (scanner && scanning) {
-
-            await scanner.stop();
-
-            scanning = false;
-
-        }
-
-    }
-
-    catch (error) {
-
-        console.log(error);
-
-    }
-
-
-    window.close();
-
-}
-
-
-
-// ========================================
-// START
-// ========================================
-
-window.addEventListener(
-    "load",
-    startScanner
-);
-
-
+startBtn.addEventListener('click',startScan);
+sendBtn.addEventListener('click',()=>{if(lastSerial)sendToFix7(lastSerial);});
 </script>
-
-
 </body>
-
 </html>
