@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>VCC Scanner SR - Multi Format</title>
+<title>VCC Scanner SR - Barcode Focus</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -25,11 +25,11 @@ small{display:block;color:#64748b;line-height:1.5;margin-top:10px}
 <main>
 <div class="card">
 <div id="reader"></div>
-<div class="status" id="status">Đang chuẩn bị camera. Nhấn Bắt đầu quét và cho phép sử dụng camera.</div>
+<div class="status" id="status">Nhấn BẮT ĐẦU QUÉT và cho phép camera. Đặt mã vạch ở giữa hình, đủ sáng và giữ máy ổn định.</div>
 <div><small>Serial nhận được:</small><div class="result" id="result">Chưa có mã</div></div>
 <button class="primary" id="startBtn">BẮT ĐẦU QUÉT</button>
 <button class="secondary" id="sendBtn" disabled>GỬI SERIAL VỀ FIX7</button>
-<small>Hỗ trợ QR, Code 128/39/93, EAN-13/8, UPC-A/E, ITF, Codabar, Data Matrix, PDF417 và các định dạng khác mà thư viện giải mã hỗ trợ. Quét tự động dừng khi nhận mã.</small>
+<small>Bản tối ưu barcode: quét toàn bộ hình camera (không cắt vùng quét), ưu tiên Code 128/39/93, EAN, UPC, ITF, Codabar và QR. Quét tự dừng khi nhận mã.</small>
 </div>
 </main>
 <script>
@@ -37,77 +37,54 @@ const statusEl=document.getElementById('status');
 const resultEl=document.getElementById('result');
 const startBtn=document.getElementById('startBtn');
 const sendBtn=document.getElementById('sendBtn');
-let scanner=null, lastSerial='', locked=false;
+let scanner=null,lastSerial='',locked=false;
 
 const F=Html5QrcodeSupportedFormats;
 const formats=[
- F.QR_CODE, F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR,
- F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF,
- F.DATA_MATRIX, F.PDF_417, F.AZTEC, F.RSS_14, F.RSS_EXPANDED
+ F.CODE_128,F.CODE_39,F.CODE_93,F.CODABAR,F.ITF,
+ F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.QR_CODE,
+ F.DATA_MATRIX,F.PDF_417,F.AZTEC,F.RSS_14,F.RSS_EXPANDED
 ];
 
 function sendToFix7(serial){
-  if(window.opener && !window.opener.closed){
+  if(window.opener&&!window.opener.closed){
     window.opener.postMessage({type:'VCC_SCANNER_RESULT',serial:serial},'*');
-    statusEl.textContent='Đã gửi Serial về FIX7. Có thể đóng trang scanner.';
-  } else {
-    statusEl.textContent='Không thấy cửa sổ FIX7 đang mở. Serial đã nhận; bấm Gửi Serial về FIX7 khi mở từ FIX7.';
+    statusEl.textContent='Đã gửi Serial về FIX7.';
+  }else{
+    statusEl.textContent='Không thấy cửa sổ FIX7. Mã đã nhận; hãy mở Scanner từ nút Quét SR trong FIX7 để gửi tự động.';
   }
 }
 
-async function onSuccess(decodedText, decodedResult){
-  if(locked || !decodedText) return;
+async function onSuccess(decodedText,decodedResult){
+  if(locked||!decodedText)return;
   locked=true;
   lastSerial=String(decodedText).trim();
   resultEl.textContent=lastSerial;
   sendBtn.disabled=false;
-  const formatName=decodedResult && decodedResult.result && decodedResult.result.format
-    ? decodedResult.result.format.formatName : 'barcode/QR';
-  statusEl.textContent='Đã nhận mã ('+formatName+'). Đang dừng camera…';
-  try{if(scanner && scanner.isScanning) await scanner.stop();}catch(e){}
+  const fmt=decodedResult&&decodedResult.result&&decodedResult.result.format
+    ?decodedResult.result.format.formatName:'barcode/QR';
+  statusEl.textContent='Đã nhận mã '+fmt+'. Đang dừng camera…';
+  try{if(scanner&&scanner.isScanning)await scanner.stop();}catch(e){}
   startBtn.textContent='QUÉT LẠI';
   sendToFix7(lastSerial);
 }
 
 async function startScan(){
-  locked=false;
-  lastSerial='';
-  resultEl.textContent='Đang quét…';
-  sendBtn.disabled=true;
-  startBtn.disabled=true;
-  statusEl.textContent='Đang tìm camera…';
+  locked=false;lastSerial='';resultEl.textContent='Đang quét…';sendBtn.disabled=true;
+  startBtn.disabled=true;statusEl.textContent='Đang tìm camera…';
   try{
-    if(!scanner) scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
-
-    // Lấy camera bằng API của thư viện, sau đó ưu tiên camera sau theo nhãn.
+    if(!scanner)scanner=new Html5Qrcode('reader',{formatsToSupport:formats,verbose:false});
     const cameras=await Html5Qrcode.getCameras();
-    if(!cameras || cameras.length===0) throw new Error('Không tìm thấy camera. Kiểm tra quyền camera của Chrome.');
-
-    let selected=cameras.find(c=>/back|rear|environment|sau/i.test(c.label));
-    if(!selected) selected=cameras.length>1 ? cameras[cameras.length-1] : cameras[0];
-
-    statusEl.textContent='Đã chọn camera: '+(selected.label||'Camera').trim()+'. Đang khởi động…';
-    await scanner.start(
-      selected.id,
-      {
-        fps:15,
-        qrbox:(width,height)=>({
-          width:Math.min(Math.floor(width*0.92),520),
-          height:Math.min(Math.floor(height*0.62),300)
-        }),
-        aspectRatio:1.777,
-        disableFlip:true
-      },
-      onSuccess,
-      ()=>{}
-    );
-    statusEl.textContent='Đang quét nhiều chuẩn mã vạch và QR. Đưa mã vào vùng quét, giữ máy ổn định.';
+    if(!cameras||!cameras.length)throw new Error('Không tìm thấy camera. Hãy cho phép quyền Camera trong Chrome.');
+    let cam=cameras.find(c=>/back|rear|environment|sau/i.test(c.label));
+    if(!cam)cam=cameras.length>1?cameras[cameras.length-1]:cameras[0];
+    statusEl.textContent='Đã chọn camera '+(cam.label||'').trim()+'. Đang bật quét toàn khung hình…';
+    await scanner.start(cam.id,{fps:12,disableFlip:true},onSuccess,()=>{});
+    statusEl.textContent='Đang quét toàn khung hình. Đưa mã vạch vào giữa ảnh; chạm màn hình gần mã để camera lấy nét, tránh phản sáng.';
     startBtn.textContent='CAMERA ĐANG QUÉT';
   }catch(err){
-    statusEl.textContent='Không mở được camera: '+(err.message||err)+'. Kiểm tra quyền camera và mở bằng HTTPS/Chrome.';
-  }finally{
-    startBtn.disabled=false;
-  }
+    statusEl.textContent='Không mở/quét được camera: '+(err.message||err)+'. Kiểm tra quyền camera và dùng Chrome HTTPS.';
+  }finally{startBtn.disabled=false;}
 }
 startBtn.addEventListener('click',startScan);
 sendBtn.addEventListener('click',()=>{if(lastSerial)sendToFix7(lastSerial);});
